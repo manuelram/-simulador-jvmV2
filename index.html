@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador JVM: El Código del Destino (Banco Expandido)</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --accent-bronze: #cd7f32;
+            --accent-plata: #cbd5e1;
+            --accent-oro: #fbbf24;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --correct: #10b981;
+            --incorrect: #ef4444;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 90vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 650px;
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            border: 1px solid #334155;
+        }
+
+        .screen { display: none; }
+        .active { display: block; }
+
+        h2 { margin-top: 0; color: #38bdf8; }
+        p { line-height: 1.6; color: var(--text-main); }
+        
+        .input-group { margin: 20px 0; }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            background: #0f172a;
+            border: 1px solid #475569;
+            border-radius: 6px;
+            color: white;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+
+        button {
+            width: 100%;
+            background: #0284c7;
+            color: white;
+            border: none;
+            padding: 14px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 10px;
+        }
+        button:hover { background: #0369a1; }
+
+        .stats-bar {
+            display: flex;
+            justify-content: space-between;
+            background: #0f172a;
+            padding: 10px 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            font-family: monospace;
+        }
+
+        .option-btn {
+            background: #334155;
+            text-align: left;
+            font-weight: normal;
+            margin-bottom: 12px;
+            border: 1px solid #475569;
+            display: block;
+            width: 100%;
+            color: white;
+            padding: 12px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        .option-btn:hover { background: #475569; }
+
+        .feedback {
+            margin-top: 15px;
+            padding: 15px;
+            border-radius: 6px;
+            display: none;
+            font-weight: 500;
+        }
+
+        .congrats-card {
+            text-align: center;
+            padding: 20px;
+            border-radius: 8px;
+            border: 2px dashed;
+            margin-bottom: 20px;
+        }
+        .bronze-style { border-color: var(--accent-bronze); background: rgba(205, 127, 50, 0.1); color: #fda4af; }
+        .plata-style { border-color: var(--accent-plata); background: rgba(203, 213, 225, 0.1); color: #e2e8f0; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #475569;
+        }
+        th { background: #0f172a; color: #38bdf8; }
+
+        .loading-text {
+            text-align: center;
+            color: var(--text-muted);
+            font-style: italic;
+            padding: 15px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+    <div id="screen-welcome" class="screen active">
+        <h2>🚀 Simulador de Control de Flujo JVM</h2>
+        <p><strong>👾 LA DINÁMICA:</strong><br>
+        Ingresarás a un entorno sandbox de la Java Virtual Machine. Tu misión es demostrar dominio absoluto sobre condicionales, estructuras múltiples y bytecode.</p>
+        <p><strong>🎯 REGLAS DEL JUEGO:</strong><br>
+        • Viajarás por 3 Eras: Bronce, Plata y Oro (3 retos por Era).<br>
+        • <strong>Penalización Extrema:</strong> ¡Cada error restará <strong>-25 puntos</strong> de inmediato!</p>
+        
+        <div class="input-group">
+            <label for="username"><strong>👤 Ingresa tu Nombre de Usuario/Alias:</strong></label>
+            <input type="text" id="username" placeholder="Ej: Java_Master_2026">
+        </div>
+        <button onclick="startSimulation()">⚡ INICIAR SIMULACIÓN ⚡</button>
+    </div>
+
+    <div id="screen-quiz" class="screen">
+        <div class="stats-bar">
+            <div>JUGADOR: <span id="stat-user" style="color:#38bdf8;">-</span></div>
+            <div>PUNTAJE: <span id="stat-score" style="color:#f59e0b;">100</span> pts</div>
+        </div>
+        <h3 id="question-title" style="color: #cbd5e1;">Pregunta</h3>
+        <p id="question-text"></p>
+        
+        <div id="options-container"></div>
+        <div id="feedback-box" class="feedback"></div>
+        
+        <button id="next-btn" style="display:none;" onclick="processNext()">Continuar ➔</button>
+    </div>
+
+    <div id="screen-trans-bronze" class="screen">
+        <div class="congrats-card bronze-style">
+            <h2>✨ ¡ERA DE BRONCE SUPERADA! ✨</h2>
+            <h3>🎖️ MEDALLA DE BRONCE DESBLOQUEADA</h3>
+            <p>Has dominado los fundamentos lógicos del if-else.</p>
+        </div>
+        <button onclick="loadLevel(2)">Cargar Era de Plata (Sintaxis Avanzada) ➔</button>
+    </div>
+
+    <div id="screen-trans-plata" class="screen">
+        <div class="congrats-card plata-style">
+            <h2>✨ ¡ERA DE PLATA SUPERADA! ✨</h2>
+            <h3>🎖️ MEDALLA DE PLATA DESBLOQUEADA</h3>
+            <p>Selectores, cortocircuitos y evaluación múltiple dominados.</p>
+        </div>
+        <button onclick="loadLevel(3)">Cargar Era de Oro (Estructura y Bytecode) ➔</button>
+    </div>
+
+    <div id="screen-scoreboard" class="screen">
+        <h2>🏆 Fin de la Simulación: Salón de la Fama Multijugador</h2>
+        <p>Tu resultado, <strong id="final-name" style="color:#38bdf8;"></strong>:</p>
+        
+        <div class="stats-bar" style="font-size: 18px; text-align: center; display: block;">
+            PUNTUACIÓN FINAL: <span id="final-score" style="color:#fbbf24; font-weight:bold;">0</span> PTS
+        </div>
+
+        <h3>🏅 Medalla Asignada:</h3>
+        <p id="medal-display" style="font-size: 20px; font-weight: bold; text-align: center; margin-bottom: 25px;"></p>
+
+        <h3>👥 Tabla de Posiciones de la Clase (Todas las PCs en vivo)</h3>
+        <table id="global-table">
+            <thead>
+                <tr>
+                    <th>Puesto</th>
+                    <th>Usuario</th>
+                    <th>Puntaje</th>
+                    <th>Medalla</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td colspan="4" class="loading-text">Conectando con el servidor central...</td>
+                </tr>
+            </tbody>
+        </table>
+        
+        <button onclick="restartGame()" style="background:#475569; margin-top: 25px;">🔄 Volver a Jugar / Cambiar de Usuario</button>
+    </div>
+
+</div>
+
+<script>
+    const questions = [
+        // --- ERA 1: BRONCE (Fundamentos) ---
+        { 
+            level: 1, 
+            q: "¿Cuál es el tipo de dato primitivo que devuelve obligatoriamente cualquier expresión colocada dentro del paréntesis de un 'if' en Java?", 
+            options: ["boolean", "int", "String", "void"], 
+            correct: 0, 
+            r: ["¡Correcto! Java exige un valor lógico binario estricto en sus bifurcaciones.", "Incorrecto. Java no interpreta el 0 o 1 entero como boolean nativo.", "Incorrecto. Las cadenas son objetos, no estados lógicos.", "Incorrecto. Void representa la ausencia de un tipo."] 
+        },
+        { 
+            level: 1, 
+            q: "Si una condición 'if' evalúa una expresión falsa y no existe un bloque 'else', ¿qué hace el flujo?", 
+            options: ["Se salta el bloque 'if' y va a la siguiente línea secuencial.", "Detiene el programa con una excepción de flujo.", "Vuelve a evaluar la condición de forma cíclica.", "Limpia los valores de las variables en memoria."], 
+            correct: 0, 
+            r: ["¡Correcto! El flujo ignora el bloque interno y continúa de manera secuencial.", "Incorrecto. Omitir el else es un comportamiento de diseño normal.", "Incorrecto. El if evalúa una sola vez; no es un bucle.", "Incorrecto. El flujo no altera el estado de la memoria por sí mismo."] 
+        },
+        { 
+            level: 1, 
+            q: "¿Qué sucede si se escribe una estructura 'else' sin un 'if' previo en el mismo bloque de ejecución?", 
+            options: ["Produce un error en tiempo de compilación ('else without if').", "El compilador lo ignora y continúa la ejecución.", "Se ejecuta por defecto siempre en tiempo de ejecución.", "Se genera una excepción del tipo NullPointerException."], 
+            correct: 0, 
+            r: ["¡Correcto! La sintaxis de Java requiere obligatoriamente que un else dependa jerárquicamente de un if.", "Incorrecto. Es un error crítico estructural que detiene la compilación.", "Incorrecto. No llega a compilarse, mucho menos a ejecutarse.", "Incorrecto. Las excepciones ocurren en ejecución, esto es un fallo sintáctico."] 
+        },
+
+        // --- ERA 2: PLATA (Sintaxis Avanzada y Selectores) ---
+        { 
+            level: 2, 
+            q: "En un switch clásico sin declaraciones 'break', si se empareja el caso 2 con éxito, ¿qué sucede con los casos inferiores?", 
+            options: ["Se ejecutan consecutivamente por el efecto 'fall-through'.", "Se omiten todos y el switch finaliza inmediatamente.", "Provocan un error fatal en tiempo de compilación.", "Se reevalúa la variable original contra los nuevos casos."], 
+            correct: 0, 
+            r: ["¡Correcto! Sin un break, el flujo cae en 'cascada' ejecutando todo lo de abajo sin importar si coincide o no.", "Incorrecto. Esa detención automática sólo ocurriría si se incluyera break.", "Incorrecto. Es un comportamiento legal y lógico en el lenguaje Java.", "Incorrecto. No hay reevaluación; se ejecutan las líneas secuencialmente."] 
+        },
+        { 
+            level: 2, 
+            q: "Dado el operador lógico condicional '&&' (AND en cortocircuito), si la primera expresión de un 'if' evalúa como falsa, ¿qué hace Java?", 
+            options: ["Ignora la segunda expresión y no la evalúa.", "Evalúa la segunda expresión obligatoriamente por seguridad.", "Lanza un error de tiempo de ejecución.", "Interrumpe el programa lanzando un fallo de compilación."], 
+            correct: 0, 
+            r: ["¡Correcto! Al ser en cortocircuito, si el primer lado es falso, el resultado total ya es falso; Java optimiza tiempo no mirando el segundo lado.", "Incorrecto. Esa es la propiedad de los operadores que no hacen cortocircuito.", "Incorrecto. No hay error, es una optimización del compilador.", "Incorrecto. Es una característica estándar de la lógica de Java."] 
+        },
+        { 
+            level: 2, 
+            q: "¿Cuáles de los siguientes tipos de datos NO se pueden utilizar para controlar una estructura 'switch' tradicional en Java?", 
+            options: ["double / float", "String", "char / int", "enum"], 
+            correct: 0, 
+            r: ["¡Correcto! Los tipos de punto flotante (double, float) no se permiten debido a imprecisiones de redondeo binario.", "Incorrecto. Los Strings son válidos desde Java 7.", "Incorrecto. Los tipos integrales de 32 bits o inferiores son los nativos del switch.", "Incorrecto. Los enums son perfectamente válidos en estructuras condicionales selectivas."] 
+        },
+
+        // --- ERA 3: ORO (Bytecode y Optimización) ---
+        { 
+            level: 3, 
+            q: "A nivel de Bytecode JVM, ¿qué instrucción se genera preferentemente para compilar un switch con casos enteros compactos y consecutivos (ej: 1, 2, 3)?", 
+            options: ["tableswitch", "lookupswitch", "ifeq", "goto"], 
+            correct: 0, 
+            r: ["¡Correcto! 'tableswitch' utiliza saltos indexados inmediatos O(1) de alta eficiencia aprovechando que los números son seguidos.", "Incorrecto. 'lookupswitch' se usa si los valores están muy dispersos entre sí.", "Incorrecto. 'ifeq' se encarga de comparar si un valor numérico de la pila es cero.", "Incorrecto. 'goto' es un comando de salto incondicional directo."] 
+        },
+        { 
+            level: 3, 
+            q: "¿Cuál de las siguientes afirmaciones describe la diferencia en bytecode entre un 'switch-expression' (Java 14+) con flechas (->) y un 'switch' tradicional?", 
+            options: ["Las flechas (->) eliminan automáticamente el comportamiento de fall-through a nivel sintáctico y de bytecode.", "El nuevo switch se procesa exclusivamente mediante reflexión dinámica.", "El compilador lo transforma internamente en una cadena gigante de if-else complejos.", "No hay diferencia; ambos exigen obligatoriamente la instrucción de parada 'break'."], 
+            correct: 0, 
+            r: ["¡Correcto! Las expresiones de switch con '->' garantizan que solo se ejecute el bloque correspondiente, evitando caídas por descuido.", "Incorrecto. No se utiliza reflexión para estructuras de control nativas.", "Incorrecto. El switch sigue compilando instrucciones óptimas de salto.", "Incorrecto. El operador '->' no requiere la palabra clave 'break' para aislar casos."] 
+        },
+        { 
+            level: 3, 
+            q: "En el bytecode de la JVM, ¿cómo se representan fundamentalmente las estructuras condicionales complejas de Java como 'if-else'?", 
+            options: ["Mediante instrucciones de comparación combinadas con saltos condicionales e incondicionales (ej. if_icmpne, goto).", "A través de métodos recursivos generados en caliente por el compilador.", "Creando hilos de ejecución paralelos para cada bifurcación lógica.", "Mapeando los bloques directamente a memoria persistente no secuencial."], 
+            correct: 0, 
+            r: ["¡Correcto! La JVM traduce las decisiones a instrucciones básicas de salto basándose en comparaciones de elementos dentro de la pila de operandos.", "Incorrecto. Las estructuras condicionales no usan recursividad por defecto.", "Incorrecto. Todo se ejecuta de manera síncrona sobre el mismo hilo.", "Incorrecto. Sigue un modelo secuencial estricto controlado por el Program Counter."] 
+        }
+    ];
+
+    let username = "";
+    let score = 100;
+    let currentLevel = 1;
+    let questionIndex = 0;
+    let errors = 0;
+
+    // =========================================================================
+    // ⚠️ REEMPLAZA ESTOS DOS VALORES CON TUS CREDENCIALES REALES DE JSONBIN.IO
+    // =========================================================================
+    const BIN_ID = "6a47c9fada38895dfe29241e"; 
+    const API_KEY = "$2a$10$9032B2XLrLHY62N419cgAewGUu8X9L4r0GAxnqLDPOHVxRtBsD/ia";
+    // =========================================================================
+
+    const API_URL = `https://api.jsonbin.io/v3/b/${BIN_ID}`;
+
+    function startSimulation() {
+        const input = document.getElementById("username").value.trim();
+        if(input === "") { alert("Por favor, introduce un nombre."); return; }
+        username = input;
+        score = 100; errors = 0; questionIndex = 0; currentLevel = 1;
+        document.getElementById("stat-user").innerText = username;
+        document.getElementById("stat-score").innerText = score;
+        switchScreen("screen-quiz");
+        showQuestion();
+    }
+
+    function switchScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+    }
+
+    function showQuestion() {
+        const available = questions.filter(q => q.level === currentLevel);
+        if(questionIndex >= available.length) {
+            if(currentLevel === 1) switchScreen("screen-trans-bronze");
+            else if(currentLevel === 2) switchScreen("screen-trans-plata");
+            else showFinalScoreboard();
+            return;
+        }
+        const currentQ = available[questionIndex];
+        document.getElementById("question-title").innerText = `Era de ${currentLevel===1?'Bronce':currentLevel===2?'Plata':'Oro'} - Reto ${questionIndex+1}`;
+        document.getElementById("question-text").innerText = currentQ.q;
+        const container = document.getElementById("options-container");
+        container.innerHTML = "";
+        document.getElementById("feedback-box").style.display = "none";
+        document.getElementById("next-btn").style.display = "none";
+
+        currentQ.options.forEach((opt, idx) => {
+            const btn = document.createElement("button");
+            btn.className = "option-btn";
+            btn.innerText = opt;
+            btn.onclick = () => checkAnswer(idx, currentQ.correct, currentQ.r[idx]);
+            container.appendChild(btn);
+        });
+    }
+
+    function checkAnswer(selected, correct, rationale) {
+        const feedback = document.getElementById("feedback-box");
+        feedback.style.display = "block"; feedback.innerText = rationale;
+        document.querySelectorAll(".option-btn").forEach(b => b.disabled = true);
+        if(selected === correct) {
+            feedback.style.backgroundColor = "rgba(16, 185, 129, 0.2)"; feedback.style.color = "#10b981";
+        } else {
+            feedback.style.backgroundColor = "rgba(239, 68, 68, 0.2)"; feedback.style.color = "#ef4444";
+            score -= 25; errors++;
+            document.getElementById("stat-score").innerText = score;
+        }
+        document.getElementById("next-btn").style.display = "block";
+    }
+
+    function processNext() { questionIndex++; showQuestion(); }
+    function loadLevel(num) { currentLevel = num; questionIndex = 0; switchScreen("screen-quiz"); showQuestion(); }
+
+    async function showFinalScoreboard() {
+        switchScreen("screen-scoreboard");
+        document.getElementById("final-name").innerText = username;
+        document.getElementById("final-score").innerText = score;
+        
+        let medal = "🥉 Bronce";
+        const medalBox = document.getElementById("medal-display");
+        if(errors === 0) { medal = "🥇 Oro"; medalBox.style.color = "#fbbf24"; }
+        else if(errors <= 2) { medal = "🥈 Plata"; medalBox.style.color = "#cbd5e1"; }
+        else { medal = "🥉 Bronce"; medalBox.style.color = "#cd7f32"; }
+        medalBox.innerText = medal;
+
+        try {
+            let res = await fetch(API_URL, { headers: { "X-Master-Key": API_KEY } });
+            let json = await res.json();
+            let lista = json.record.scores || [];
+
+            lista.push({ name: username, points: score, badge: medal });
+            lista.sort((a, b) => b.points - a.points);
+
+            if(lista.length > 20) lista = lista.slice(0, 20);
+
+            await fetch(API_URL, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json", "X-Master-Key": API_KEY },
+                body: JSON.stringify({ scores: lista })
+            });
+
+            renderTable(lista);
+        } catch(e) {
+            document.querySelector("#global-table tbody").innerHTML = "<tr><td colspan='4' style='color:red;'>Error al conectar la base de datos global. Revisa tus credenciales.</td></tr>";
+        }
+    }
+
+    function renderTable(lista) {
+        const tbody = document.querySelector("#global-table tbody");
+        tbody.innerHTML = "";
+        lista.forEach((p, idx) => {
+            let row = document.createElement("tr");
+            row.innerHTML = `<td><strong>#${idx+1}</strong></td><td>${p.name}</td><td>${p.points} pts</td><td>${p.badge}</td>`;
+            tbody.appendChild(row);
+        });
+    }
+
+    function restartGame() { document.getElementById("username").value = ""; switchScreen("screen-welcome"); }
+</script>
+</body>
+</html>
